@@ -97,10 +97,12 @@ jobs:
           path: .tox/.pkg/dist/*
 
   test_mac:
-    runs-on: macos-13
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        # Intel and Apple Silicon
+        os: [ macos-15-intel, macos-15 ]
         python-version: [ "3.10", "3.11", "3.12", "3.13", "3.14" ]
     steps:
       - uses: actions/checkout@v4
@@ -112,7 +114,13 @@ jobs:
       - name: Install dependencies
         run: sudo python -m pip install tox==4.64.5 tox-gh==1.8.0
       - name: Test with tox
-        run: sudo -E python -m tox -e sdist
+        # Injecting into another process requires root on macOS
+        run: sudo -E python -m tox
+      - name: Upload wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ github.job }}-${{ strategy.job-index }}
+          path: .tox/.pkg/dist/*.whl
 
   build_sdist:
     runs-on: ubuntu-latest
