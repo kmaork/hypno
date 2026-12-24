@@ -169,8 +169,11 @@ _PR_SET_PTRACER = 0x59616d61
 def _set_ptracer(pid: int) -> None:
     """
     Allow the given process to ptrace us under yama's ptrace_scope=1 (0 disallows again).
-    Fails silently where yama is disabled. Note that this overrides any previous PR_SET_PTRACER of the process.
+    Fails silently where yama is disabled, and does nothing off Linux. Note that this overrides any previous
+    PR_SET_PTRACER of the process.
     """
+    if sys.platform != 'linux':
+        return
     ctypes.CDLL(None, use_errno=True).prctl(_PR_SET_PTRACER, ctypes.c_ulong(pid), 0, 0, 0)
 
 
