@@ -116,6 +116,9 @@ jobs:
       - name: Test with tox
         # Injecting into another process requires root on macOS
         run: sudo -E python -m tox
+      - name: Diagnose injection (temporary)
+        if: failure()
+        run: sudo -E "$(ls -d .tox/py3*/bin/python | head -1)" .github/diagnose_mac.py
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:
