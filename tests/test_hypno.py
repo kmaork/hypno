@@ -18,12 +18,12 @@ SLEEPING_TARGET_SECONDS = 3
 PROCESS_WAIT_TIMEOUT = 5
 WAIT_FOR_PYTHON_SECONDS = 0.75
 PY314 = sys.version_info[:2] >= (3, 14)
-WINDOWS = sys.platform == 'win32'
+LINUX = sys.platform == 'linux'
 
 skip_no_remote_exec = mark.skipif(not REMOTE_EXEC_AVAILABLE, reason='sys.remote_exec requires CPython 3.14+')
 skip_unsafe_on_314 = mark.skipif(PY314, reason='immediate injection aborts the target on CPython >= 3.14')
-skip_thread_unsupported = mark.skipif(PY314 or WINDOWS,
-                                      reason='run_in_thread needs CPython < 3.14 and a non-Windows platform')
+skip_thread_unsupported = mark.skipif(PY314 or not LINUX,
+                                      reason='run_in_thread needs CPython < 3.14 on Linux')
 
 
 def _python() -> str:
@@ -183,7 +183,7 @@ def test_run_in_thread_from_script_without_main_guard(tmp_path: Path):
     assert out.strip() == b'True', err
 
 
-@mark.skipif(not (PY314 or WINDOWS), reason='only where run_in_thread is intentionally unsupported')
+@mark.skipif(not (PY314 or not LINUX), reason='only where run_in_thread is intentionally unsupported')
 def test_run_in_thread_unsupported_raises():
     with background_thread('t') as thread:
         with pytest.raises(NotImplementedError):

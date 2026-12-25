@@ -43,7 +43,7 @@ from hypno import run_in_thread
 
 result = run_in_thread(some_thread, lambda: __import__('threading').current_thread().name)
 ```
-It is currently supported on Linux/macOS with CPython < 3.14.
+It is currently supported on Linux with CPython < 3.14.
 
 #### Example
 This example runs a python program that prints its pid, and then attaches to the newly created process and

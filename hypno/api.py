@@ -190,16 +190,16 @@ def run_in_thread(thread: Thread, func: Callable, *args: Any, **kwargs: Any) -> 
     of its own process), so the code truly runs on the target thread - e.g. ``threading.current_thread()``
     inside ``func`` returns ``thread``.
 
-    Not supported on CPython >= 3.14 (the immediate injection it relies on aborts the target there) or on
-    Windows (injection always spawns a new thread rather than targeting an existing one).
+    Linux only (it ptraces the target thread by its kernel thread id; elsewhere injection can only target a whole
+    process), and not supported on CPython >= 3.14 (the immediate injection it relies on aborts the target there).
     """
     if sys.version_info >= (3, 14):
         raise NotImplementedError(
             "run_in_thread is not supported on CPython >= 3.14: injecting into a specific thread requires "
             "running code on the injector's scratch stack, which 3.14's C-stack guard aborts. "
             "Track https://github.com/kmaork/hypno/issues for progress.")
-    if WINDOWS:
-        raise NotImplementedError("run_in_thread is not supported on Windows.")
+    if sys.platform != 'linux':
+        raise NotImplementedError("run_in_thread is only supported on Linux.")
     if thread is current_thread():
         raise ValueError("Cannot run_in_thread on the current thread.")
     if not thread.is_alive():
