@@ -39,6 +39,11 @@ for resign in (True, False):
             print('inject failed:', repr(e), flush=True)
         time.sleep(2)
         print(f'resign={resign} immediate={immediate}: ran={os.path.exists(out)} exit={target.poll()}', flush=True)
+        subprocess.run(['ps', '-o', 'pid,stat,command', '-p', str(target.pid)])
+        os.kill(target.pid, 18)  # SIGCONT on macOS
+        time.sleep(2)
+        print(f'  after SIGCONT: ran={os.path.exists(out)} exit={target.poll()}', flush=True)
+        subprocess.run(['ps', '-o', 'pid,stat,command', '-p', str(target.pid)])
         subprocess.run(f'vmmap {target.pid} 2>&1 | grep -i hypno_diag', shell=True)
         target.kill()
         print('target stderr:', target.communicate()[1][-3000:], flush=True)
