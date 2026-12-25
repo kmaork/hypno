@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: [cp310-cp310, cp311-cp311, cp312-cp312, cp313-cp313]
+        python-version: [cp310-cp310, cp311-cp311, cp312-cp312, cp313-cp313, cp314-cp314]
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -51,6 +51,7 @@ jobs:
           - "python:3.11-alpine"
           - "python:3.12-alpine"
           - "python:3.13-alpine"
+          - "python:3.14-alpine"
     steps:
       - name: Install packages
         # gcc and musl-dev needed for compiling the package
@@ -75,7 +76,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: [ "3.10", "3.11", "3.12", "3.13" ]
+        python-version: [ "3.10", "3.11", "3.12", "3.13", "3.14" ]
         arch: [ x86, x64 ]
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +85,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           architecture: ${{ matrix.arch }}
+          allow-prereleases: true
       - name: Install dependencies
         run: python -m pip install tox==4.64.5 tox-gh==1.8.0
       - name: Test with tox
@@ -101,7 +103,7 @@ jobs:
       matrix:
         # Intel and Apple Silicon
         os: [ macos-15-intel, macos-15 ]
-        python-version: [ "3.10", "3.11", "3.12", "3.13" ]
+        python-version: [ "3.10", "3.11", "3.12", "3.13", "3.14" ]
     steps:
       - uses: actions/checkout@v4
       - name: Set up Python
@@ -114,6 +116,9 @@ jobs:
       - name: Test with tox
         # Injecting into another process requires root on macOS
         run: sudo -E python -m tox
+      - name: Diagnose injection (temporary)
+        if: failure()
+        run: sudo -E "$(ls -d .tox/py3*/bin/python | head -1)" .github/diagnose_mac.py
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:
