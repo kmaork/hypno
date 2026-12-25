@@ -188,3 +188,14 @@ def test_run_in_thread_unsupported_raises():
     with background_thread('t') as thread:
         with pytest.raises(NotImplementedError):
             run_in_thread(thread, lambda: None)
+
+
+def test_patch_lib_patches_every_slice():
+    # Universal macOS libraries hold one copy of each marker per architecture slice; all must be patched.
+    from hypno.api import _patch_lib_code, _patch_lib_safe, CODE_START_MARKER, SAFE_MARKER
+    slice_ = b'\0' + CODE_START_MARKER + b'100\0' + b'x' * 100 + b'\1' + SAFE_MARKER
+    lib = bytearray(slice_ * 2)
+    _patch_lib_code(lib, b'print(1)')
+    _patch_lib_safe(lib, False)
+    assert lib.count(b'print(1)\0') == 2
+    assert lib.count(b'\0' + SAFE_MARKER) == 2

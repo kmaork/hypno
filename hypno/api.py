@@ -40,18 +40,41 @@ def _verify_max_size(lib: bytearray, code: bytes, marker_addr: int) -> None:
         raise CodeTooLongException(code, max_size)
 
 
+def _find_all(lib: bytearray, marker: bytes) -> list:
+    """
+    Find every copy of a marker: a universal (fat) macOS library has one per architecture slice, and all must be
+    patched since we can't know which one the target loads.
+    """
+    addrs = []
+    addr = lib.find(marker)
+    while addr >= 0:
+        addrs.append(addr)
+        addr = lib.find(marker, addr + 1)
+    assert addrs, f'{marker!r} not found in {INJECTION_LIB_PATH}'
+    return addrs
+
+
 def _patch_lib_code(lib: bytearray, code: bytes) -> None:
-    marker_addr = lib.find(CODE_START_MARKER)
-    assert marker_addr >= 0
-    code_addr = marker_addr - 1
-    _verify_max_size(lib, code, marker_addr)
-    _override(lib, code_addr, code + b'\0')
+    # Locate all markers before patching, so code that happens to contain a marker isn't mistaken for one.
+    marker_addrs = _find_all(lib, CODE_START_MARKER)
+    for marker_addr in marker_addrs:
+        _verify_max_size(lib, code, marker_addr)
+    for marker_addr in marker_addrs:
+        _override(lib, marker_addr - 1, code + b'\0')
 
 
 def _patch_lib_safe(lib: bytearray, safe: bool) -> None:
-    marker_addr = lib.find(SAFE_MARKER)
-    assert marker_addr >= 0
-    _override(lib, marker_addr - 1, b'\1' if safe else b'\0')
+    for marker_addr in _find_all(lib, SAFE_MARKER):
+        _override(lib, marker_addr - 1, b'\1' if safe else b'\0')
+
+
+def _resign_lib(path: Path) -> None:
+    """
+    Patching invalidates the library's code signature, which macOS enforces (always on arm64, and in
+    hardened-runtime processes such as python.org's Python), silently refusing to run it. Re-sign it ad-hoc.
+    """
+    subprocess.run(['codesign', '--force', '--sign', '-', str(path)],
+                   check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 
 
 def _inject_via_pyinjector(pid: int, python_code: bytes, permissions: int, immediate: bool) -> None:
@@ -68,6 +91,8 @@ def _inject_via_pyinjector(pid: int, python_code: bytes, permissions: int, immed
             path = Path(temp.name)
             temp.write(lib)
         path.chmod(permissions)
+        if sys.platform == 'darwin':
+            _resign_lib(path)
         try:
             # The safe path runs the code later (at a safe point), so we can't
             # uninject the library here - it must stay mapped until it runs.
